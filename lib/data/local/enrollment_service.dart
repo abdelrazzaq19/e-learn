@@ -12,6 +12,7 @@ class EnrolledCourse {
     required this.category,
     required this.image,
     required this.totalLessons,
+    this.price = 0,
     Set<String>? completedLessonIds,
     DateTime? enrolledAt,
   })  : completedLessonIds = completedLessonIds ?? <String>{},
@@ -22,12 +23,16 @@ class EnrolledCourse {
   final String category;
   final String image;
   int totalLessons;
+
+  /// Harga saat kursus diambil. 0 berarti tidak tercatat (data lama).
+  final int price;
   final Set<String> completedLessonIds;
   final DateTime enrolledAt;
 
   int get completedCount => completedLessonIds.length;
 
-  double get progress => totalLessons <= 0 ? 0 : (completedCount / totalLessons).clamp(0.0, 1.0);
+  double get progress =>
+      totalLessons <= 0 ? 0 : (completedCount / totalLessons).clamp(0.0, 1.0);
 
   bool get isCompleted => totalLessons > 0 && completedCount >= totalLessons;
 
@@ -37,6 +42,7 @@ class EnrolledCourse {
         'category': category,
         'image': image,
         'totalLessons': totalLessons,
+        'price': price,
         'completed': completedLessonIds.toList(),
         'enrolledAt': enrolledAt.toIso8601String(),
       };
@@ -47,7 +53,10 @@ class EnrolledCourse {
         category: (json['category'] ?? '') as String,
         image: (json['image'] ?? '') as String,
         totalLessons: (json['totalLessons'] ?? 0) as int,
-        completedLessonIds: ((json['completed'] ?? const []) as List).map((e) => e.toString()).toSet(),
+        price: ((json['price'] ?? 0) as num).toInt(),
+        completedLessonIds: ((json['completed'] ?? const []) as List)
+            .map((e) => e.toString())
+            .toSet(),
         enrolledAt: DateTime.tryParse((json['enrolledAt'] ?? '') as String),
       );
 }
@@ -60,12 +69,14 @@ class EnrollmentService extends ChangeNotifier {
   static final EnrollmentService instance = EnrollmentService._();
 
   /// Every lesson plays this sample video (the backend only provides metadata).
-  static const sampleVideoUrl = 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4';
+  static const sampleVideoUrl =
+      'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4';
 
   late SharedPreferences _prefs;
   bool _loaded = false;
   String? _loadedKey;
   List<EnrolledCourse> _items = [];
+  Set<String> _activityDays = <String>{};
   String? _pendingCourseId;
   String? _pendingLessonId;
 
@@ -75,7 +86,11 @@ class EnrollmentService extends ChangeNotifier {
     _reloadIfNeeded();
   }
 
-  String get _storageKey => 'enrollments_${LocalAuthService.instance.currentUser?.id ?? 'guest'}';
+  String get _storageKey =>
+      'enrollments_${LocalAuthService.instance.currentUser?.id ?? 'guest'}';
+
+  String get _activityKey =>
+      'activity_${LocalAuthService.instance.currentUser?.id ?? 'guest'}';
 
   void _reloadIfNeeded() {
     if (!_loaded) return;
@@ -83,11 +98,16 @@ class EnrollmentService extends ChangeNotifier {
     if (_loadedKey == key) return;
     _loadedKey = key;
     _items = [];
+    _activityDays =
+        (_prefs.getStringList(_activityKey) ?? const <String>[]).toSet();
     final raw = _prefs.getString(key);
     if (raw == null || raw.isEmpty) return;
     try {
       final list = jsonDecode(raw) as List;
-      _items = list.map((e) => EnrolledCourse.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      _items = list
+          .map((e) =>
+              EnrolledCourse.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (_) {
       _items = [];
     }
@@ -100,7 +120,8 @@ class EnrollmentService extends ChangeNotifier {
 
   List<EnrolledCourse> get ongoing => all.where((e) => !e.isCompleted).toList();
 
-  List<EnrolledCourse> get completed => all.where((e) => e.isCompleted).toList();
+  List<EnrolledCourse> get completed =>
+      all.where((e) => e.isCompleted).toList();
 
   EnrolledCourse? byId(String id) {
     for (final item in all) {
@@ -111,7 +132,8 @@ class EnrollmentService extends ChangeNotifier {
 
   bool isEnrolled(String id) => byId(id) != null;
 
-  bool isLessonDone(String courseId, String lessonId) => byId(courseId)?.completedLessonIds.contains(lessonId) ?? false;
+  bool isLessonDone(String courseId, String lessonId) =>
+      byId(courseId)?.completedLessonIds.contains(lessonId) ?? false;
 
   Future<void> enroll(CourseEntity course, {required int totalLessons}) async {
     if (isEnrolled(course.id)) return;
@@ -123,6 +145,7 @@ class EnrollmentService extends ChangeNotifier {
         category: course.category,
         image: course.image,
         totalLessons: totalLessons,
+        price: course.price,
       ),
     );
     await _persist();
@@ -142,12 +165,72 @@ class EnrollmentService extends ChangeNotifier {
     final course = byId(courseId);
     if (course == null) return;
     if (course.completedLessonIds.add(lessonId)) {
+      _activityDays.add(_dayKey(DateTime.now()));
+      await _prefs.setStringList(_activityKey, _activityDays.toList());
       await _persist();
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Statistik belajar
+  // ---------------------------------------------------------------------------
+
+  static String _dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Total pelajaran yang sudah diselesaikan di semua kursus.
+  int get totalLessonsDone =>
+      all.fold<int>(0, (sum, e) => sum + e.completedCount);
+
+  /// Jumlah kursus yang seluruh pelajarannya sudah selesai.
+  int get completedCourseCount => completed.length;
+
+  /// True kalau pada [day] ada minimal satu pelajaran yang diselesaikan.
+  bool wasActiveOn(DateTime day) {
+    _reloadIfNeeded();
+    return _activityDays.contains(_dayKey(day));
+  }
+
+  /// Berapa hari berturut-turut pengguna belajar. Streak tetap hidup kalau
+  /// hari ini belum belajar tetapi kemarin sudah.
+  int get currentStreak {
+    _reloadIfNeeded();
+    var day = DateTime.now();
+    if (!_activityDays.contains(_dayKey(day))) {
+      day = day.subtract(const Duration(days: 1));
+    }
+    var streak = 0;
+    while (_activityDays.contains(_dayKey(day))) {
+      streak++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return streak;
+  }
+
+  /// Menyamakan jumlah pelajaran kursus yang sudah di-enroll dengan data terbaru.
+  /// Memperbaiki kursus yang tersimpan dengan total 0 karena daftar pelajaran
+  /// belum sempat dimuat saat pengguna menekan Enroll.
+  Future<void> syncTotalLessons(String courseId, int total) async {
+    final course = byId(courseId);
+    if (course == null || total <= 0 || course.totalLessons == total) return;
+    course.totalLessons = total;
+    await _persist();
+  }
+
+  /// Menghapus semua data belajar milik akun [uid] dari perangkat ini.
+  Future<void> deleteDataFor(String uid) async {
+    if (!_loaded) return;
+    await _prefs.remove('enrollments_$uid');
+    await _prefs.remove('activity_$uid');
+    _loadedKey = null;
+    _items = [];
+    _activityDays = <String>{};
+    notifyListeners();
+  }
+
   Future<void> _persist() async {
-    await _prefs.setString(_storageKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
+    await _prefs.setString(
+        _storageKey, jsonEncode(_items.map((e) => e.toJson()).toList()));
     notifyListeners();
   }
 }

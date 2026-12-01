@@ -18,24 +18,15 @@ class CommonCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool enable = value;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          StatefulBuilder(
-            builder: (_, setState) {
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() {
-                    enable = !enable;
-                  });
-                },
-                child: enable ? Assets.icons.checkboxChecked.svg() : Assets.icons.checkboxUnchecked.svg(),
-              );
-            },
-          ),
+          value
+              ? Assets.icons.checkboxChecked.svg()
+              : Assets.icons.checkboxUnchecked.svg(),
           const Gap(12),
           Text(label, style: AppTextStyles.bodyMediumSemiBold),
         ],

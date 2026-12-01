@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_bloc_template/base/bloc/base_bloc/base_bloc.dart';
+import 'package:flutter_bloc_template/data/local/enrollment_service.dart';
 import 'package:flutter_bloc_template/domain/entity/course/course_entity.dart';
 import 'package:flutter_bloc_template/domain/entity/enum/enum.dart';
 import 'package:flutter_bloc_template/domain/use_case/course/fetch_course_detail_use_case.dart';
@@ -14,7 +15,8 @@ import '../../../../../domain/use_case/course/fetch_review_list_from_course_id_u
 import '../../../../../domain/use_case/course/toggle_favourite_course_use_case.dart';
 
 @injectable
-final class CourseDetailBloc extends BaseBloc<CourseDetailEvent, CourseDetailState> {
+final class CourseDetailBloc
+    extends BaseBloc<CourseDetailEvent, CourseDetailState> {
   CourseDetailBloc(
     this._fetchCourseDetailUseCase,
     this._fetchLessonListFromCourseIdUseCase,
@@ -34,20 +36,44 @@ final class CourseDetailBloc extends BaseBloc<CourseDetailEvent, CourseDetailSta
   final FetchReviewListFromCourseIdUseCase _fetchReviewListFromCourseIdUseCase;
   final ToggleFavouriteCourseUseCase _toggleFavouriteCourseUseCase;
 
-  FutureOr<void> _onFetchCourseDetailEvent(FetchCourseDetailEvent event, Emitter<CourseDetailState> emit) {
+  FutureOr<void> _onFetchCourseDetailEvent(
+      FetchCourseDetailEvent event, Emitter<CourseDetailState> emit) {
     return runAction(
       onAction: () async {
-        final result = await _fetchCourseDetailUseCase.invoke(CourseDetailRequest(id: event.courseId));
+        final result = await _fetchCourseDetailUseCase
+            .invoke(CourseDetailRequest(id: event.courseId));
         result.when(
           ok: (data) {
             emit(state.copyWith(course: data));
           },
         );
+        await _preloadLessons(emit);
       },
     );
   }
 
-  FutureOr<void> _onCourseTabChangedEvent(CourseTabChangedEvent event, Emitter<CourseDetailState> emit) {
+  /// Memuat daftar pelajaran di belakang layar (tanpa pindah tab), supaya
+  /// tombol Enroll dan Continue Learning langsung tahu jumlah pelajarannya.
+  Future<void> _preloadLessons(Emitter<CourseDetailState> emit) async {
+    if (state.lessons.isNotEmpty || state.course.id.isEmpty) return;
+    try {
+      final result =
+          await _fetchLessonListFromCourseIdUseCase.invoke(state.course.id);
+      result.when(
+        ok: (data) {
+          if (data == null || data.isEmpty) return;
+          emit(state.copyWith(lessons: data));
+          EnrollmentService.instance
+              .syncTotalLessons(state.course.id, data.length);
+        },
+      );
+    } catch (_) {
+      // Gagal memuat pelajaran tidak boleh merusak halaman detail.
+    }
+  }
+
+  FutureOr<void> _onCourseTabChangedEvent(
+      CourseTabChangedEvent event, Emitter<CourseDetailState> emit) {
     switch (event.tab) {
       case CourseTab.about:
         return null;
@@ -62,10 +88,15 @@ final class CourseDetailBloc extends BaseBloc<CourseDetailEvent, CourseDetailSta
     if (state.lessons.isNotEmpty) return;
     return runAction(
       onAction: () async {
-        final result = await _fetchLessonListFromCourseIdUseCase.invoke(state.course.id);
+        final result =
+            await _fetchLessonListFromCourseIdUseCase.invoke(state.course.id);
         result.when(
           ok: (data) {
             emit(state.copyWith(lessons: data, tab: CourseTab.lessons));
+            if (data != null) {
+              EnrollmentService.instance
+                  .syncTotalLessons(state.course.id, data.length);
+            }
           },
         );
       },
@@ -76,7 +107,8 @@ final class CourseDetailBloc extends BaseBloc<CourseDetailEvent, CourseDetailSta
     if (state.reviews.isNotEmpty) return;
     return runAction(
       onAction: () async {
-        final result = await _fetchReviewListFromCourseIdUseCase.invoke(state.course.id);
+        final result =
+            await _fetchReviewListFromCourseIdUseCase.invoke(state.course.id);
         result.when(
           ok: (data) {
             emit(state.copyWith(reviews: data, tab: CourseTab.reviews));
@@ -86,7 +118,9 @@ final class CourseDetailBloc extends BaseBloc<CourseDetailEvent, CourseDetailSta
     );
   }
 
-  FutureOr<void> _onToggleFavoriteCourseEvent(ToggleFavoriteCourseEvent event, Emitter<CourseDetailState> emit) {
-    _toggleFavouriteCourseUseCase.invoke(ToggleFavouriteCourseInput(id: state.course.id, isFav: false));
+  FutureOr<void> _onToggleFavoriteCourseEvent(
+      ToggleFavoriteCourseEvent event, Emitter<CourseDetailState> emit) {
+    _toggleFavouriteCourseUseCase
+        .invoke(ToggleFavouriteCourseInput(id: state.course.id, isFav: false));
   }
 }

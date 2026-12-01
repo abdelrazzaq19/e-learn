@@ -9,6 +9,7 @@ import 'package:flutter_bloc_template/base/shared_view/common_check_box.dart';
 import 'package:flutter_bloc_template/base/shared_view/common_scaffold.dart';
 import 'package:flutter_bloc_template/base/shared_view/common_text_field.dart';
 import 'package:flutter_bloc_template/data/local/local_auth_service.dart';
+import 'package:flutter_bloc_template/data/remote/firebase_auth_service.dart';
 import 'package:flutter_bloc_template/navigation/router.gr.dart';
 import 'package:flutter_bloc_template/resource/generated/assets.gen.dart';
 import 'package:flutter_bloc_template/resource/generated/l10n.dart';
@@ -47,11 +48,12 @@ class _SignUpPageState extends State<SignUpPage> {
       _emailError = emailError;
       _passwordError = passwordError;
     });
-    if (nameError != null || emailError != null || passwordError != null) return;
+    if (nameError != null || emailError != null || passwordError != null)
+      return;
 
     setState(() => _loading = true);
     try {
-      await LocalAuthService.instance.signUp(
+      await FirebaseAuthService.instance.signUpWithEmail(
         name: _name.text,
         email: _email.text,
         password: _password.text,
@@ -80,7 +82,8 @@ class _SignUpPageState extends State<SignUpPage> {
       ),
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontalLarge),
+        padding: const EdgeInsets.symmetric(
+            horizontal: Dimens.paddingHorizontalLarge),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -116,7 +119,8 @@ class _SignUpPageState extends State<SignUpPage> {
               prefixIconPath: Assets.icons.lock.path,
               errorText: _passwordError,
               onChanged: (_) {
-                if (_passwordError != null) setState(() => _passwordError = null);
+                if (_passwordError != null)
+                  setState(() => _passwordError = null);
               },
             ),
             const Gap(16),

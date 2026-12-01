@@ -25,8 +25,14 @@ class HomeMostPopularCoursesWidget extends StatelessWidget {
 
   final ValueChanged<CategoryEntity> onCategoryChanged;
 
-  List<CourseEntity> get _courseList =>
-      courses.length > 5 ? courses.sublist(2).toList() : courses;
+  /// Daftar kursus sesuai kategori yang dipilih. Id 'all' (atau kategori yang
+  /// tidak dikenal) menampilkan semua kursus.
+  List<CourseEntity> get _courseList {
+    final selected = categories.where((c) => c.id == categoryId);
+    if (selected.isEmpty) return courses;
+    final name = selected.first.name.toLowerCase();
+    return courses.where((c) => c.category.toLowerCase() == name).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +40,8 @@ class HomeMostPopularCoursesWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
-          padding: EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontalLarge),
+          padding:
+              EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontalLarge),
           child: SectionHeaderWidget(title: 'Most Popular Courses'),
         ),
         const Gap(Dimens.paddingVertical),
@@ -46,8 +53,9 @@ class HomeMostPopularCoursesWidget extends StatelessWidget {
             color: AppColors.current.scaffoldColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontal)
-              .copyWith(top: 20, bottom: 8),
+          padding:
+              const EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontal)
+                  .copyWith(top: 20, bottom: 8),
           child: _items(context),
         ),
       ],
@@ -59,7 +67,8 @@ class HomeMostPopularCoursesWidget extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: Dimens.paddingHorizontalLarge),
+        padding: const EdgeInsets.symmetric(
+            horizontal: Dimens.paddingHorizontalLarge),
         separatorBuilder: (_, __) => const Gap(10),
         itemCount: categories.length,
         scrollDirection: Axis.horizontal,

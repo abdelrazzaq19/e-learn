@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc_template/base/helper/result.dart';
 import 'package:flutter_bloc_template/base/repo/base_repo.dart';
 import 'package:flutter_bloc_template/data/data_source/remote/service/course_service.dart';
+import 'package:flutter_bloc_template/data/local/course_catalog.dart';
 import 'package:flutter_bloc_template/data/mapper/course/category_mapper.dart';
 import 'package:flutter_bloc_template/data/mapper/course/course_mapper.dart';
 import 'package:flutter_bloc_template/data/mapper/course/lesson_mapper.dart';
@@ -29,42 +30,66 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
 
   CourseRepoImpl(this._courseService);
 
-  final StreamController<WatchFavoriteCourseStreamOutput> _favouriteCourseStreamController = StreamController.broadcast();
+  final StreamController<WatchFavoriteCourseStreamOutput>
+      _favouriteCourseStreamController = StreamController.broadcast();
 
   @override
   Future<Result<List<PromoteEntity>>> fetchPromotes() {
     return handleApiCall(
       _courseService.fetchPromotes(),
-      mapper: (resp) => resp?.data?.map(PromoteMapper.mapToEntity).toList() ?? [],
+      mapper: (resp) =>
+          resp?.data?.map(PromoteMapper.mapToEntity).toList() ?? [],
     );
   }
 
   @override
-  Future<Result<List<CourseEntity>>> fetchMostPopularCourse() {
-    return handleApiCall(
-      _courseService.fetchMostPopularCourse(),
-      mapper: (resp) => resp?.data?.map(CourseMapper.mapToEntity).toList() ?? [],
+  Future<Result<List<CourseEntity>>> fetchMostPopularCourse() async {
+    final remote = await _remoteList<CourseEntity>(
+      () => handleApiCall(
+        _courseService.fetchMostPopularCourse(),
+        mapper: (resp) =>
+            resp?.data?.map(CourseMapper.mapToEntity).toList() ??
+            <CourseEntity>[],
+      ),
     );
+    // Kursus bawaan aplikasi selalu ikut tampil, juga saat server tidak bisa dihubungi.
+    return Result.ok(<CourseEntity>[...remote, ...CourseCatalog.courses]);
   }
 
   @override
-  Future<Result<List<MentorEntity>>> fetchTopMentors() {
-    return handleApiCall(
-      _courseService.fetchMentors(),
-      mapper: (resp) => resp?.data?.map(MentorMapper.mapToEntity).toList() ?? [],
+  Future<Result<List<MentorEntity>>> fetchTopMentors() async {
+    final remote = await _remoteList<MentorEntity>(
+      () => handleApiCall(
+        _courseService.fetchMentors(),
+        mapper: (resp) =>
+            resp?.data?.map(MentorMapper.mapToEntity).toList() ??
+            <MentorEntity>[],
+      ),
     );
+    return Result.ok(<MentorEntity>[...remote, ...CourseCatalog.mentors]);
   }
 
   @override
-  Future<Result<List<CategoryEntity>>> fetchCategories() {
-    return handleApiCall(
-      _courseService.fetchCategories(),
-      mapper: (resp) => resp?.data?.map(CategoryMapper.mapToEntity).toList() ?? [],
+  Future<Result<List<CategoryEntity>>> fetchCategories() async {
+    final categories = await _remoteList<CategoryEntity>(
+      () => handleApiCall(
+        _courseService.fetchCategories(),
+        mapper: (resp) =>
+            resp?.data?.map(CategoryMapper.mapToEntity).toList() ??
+            <CategoryEntity>[],
+      ),
     );
+    final known = categories.map((c) => c.name.toLowerCase()).toSet();
+    // Tambahkan kategori bawaan yang belum ada di server.
+    final extra = CourseCatalog.categories
+        .where((c) => !known.contains(c.name.toLowerCase()));
+    return Result.ok(<CategoryEntity>[...categories, ...extra]);
   }
 
   @override
   Future<Result<CourseEntity>> fetchCourseDetail(CourseDetailRequest req) {
+    final local = CourseCatalog.courseById(req.id);
+    if (local != null) return Future.value(Result.ok(local));
     return handleApiCall(
       _courseService.fetchCourseFromId(req.id),
       mapper: (resp) => CourseMapper.mapToEntity(resp?.data),
@@ -73,17 +98,23 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
 
   @override
   Future<Result<List<LessonEntity>>> fetchLessonListFromCourseId(String id) {
+    final local = CourseCatalog.lessonsFor(id);
+    if (local != null) return Future.value(Result.ok(local));
     return handleApiCall(
       _courseService.fetchLessonListFromCourseId(id),
-      mapper: (resp) => resp?.data?.map(LessonMapper.mapToEntity).toList() ?? [],
+      mapper: (resp) =>
+          resp?.data?.map(LessonMapper.mapToEntity).toList() ?? [],
     );
   }
 
   @override
   Future<Result<List<ReviewEntity>>> fetchReviewListFromCourseId(String id) {
+    final local = CourseCatalog.reviewsFor(id);
+    if (local != null) return Future.value(Result.ok(local));
     return handleApiCall(
       _courseService.fetchReviewListFromCourseId(id),
-      mapper: (resp) => resp?.data?.map(ReviewMapper.mapToEntity).toList() ?? [],
+      mapper: (resp) =>
+          resp?.data?.map(ReviewMapper.mapToEntity).toList() ?? [],
     );
   }
 
@@ -93,8 +124,10 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
   }
 
   @override
-  Future<Result<ToggleFavouriteCourseOutput>> toggleFavouriteCourse(ToggleFavouriteCourseInput input) async {
-    _favouriteCourseStreamController.add(WatchFavoriteCourseStreamOutput(id: input.id, isFav: !input.isFav));
+  Future<Result<ToggleFavouriteCourseOutput>> toggleFavouriteCourse(
+      ToggleFavouriteCourseInput input) async {
+    _favouriteCourseStreamController.add(
+        WatchFavoriteCourseStreamOutput(id: input.id, isFav: !input.isFav));
     return Result.ok(ToggleFavouriteCourseOutput());
   }
 
@@ -102,12 +135,28 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
   Future<Result<List<SearchHistoryEntity>>> fetchSearchHistories() {
     return handleApiCall(
       _courseService.fetchSearchHistory(),
-      mapper: (resp) => resp?.data?.map<SearchHistoryEntity>(SearchHistoryMapper.mapToEntity).toList() ?? [],
+      mapper: (resp) =>
+          resp?.data
+              ?.map<SearchHistoryEntity>(SearchHistoryMapper.mapToEntity)
+              .toList() ??
+          [],
     );
   }
 
   @override
   Future<Result<List<String>>> fetchSearchSuggestions() {
-    return handleApiCall(_courseService.fetchSearchSuggestion(), mapper: (resp) => resp?.data ?? []);
+    return handleApiCall(_courseService.fetchSearchSuggestion(),
+        mapper: (resp) => resp?.data ?? []);
+  }
+
+  /// Isi hasil API kalau berhasil. Kalau server mati atau responsnya gagal,
+  /// hasilnya list kosong supaya katalog bawaan tetap tampil.
+  Future<List<T>> _remoteList<T>(
+      Future<Result<List<T>>> Function() load) async {
+    try {
+      final result = await load();
+      if (result is Ok<List<T>>) return result.data ?? <T>[];
+    } catch (_) {}
+    return <T>[];
   }
 }

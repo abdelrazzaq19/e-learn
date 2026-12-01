@@ -37,7 +37,8 @@ class LocalAuthService {
   late SharedPreferences _prefs;
   Map<String, Map<String, dynamic>> _accounts = {};
   String? _sessionEmail;
-  final StreamController<UserEntity> _userController = StreamController<UserEntity>.broadcast();
+  final StreamController<UserEntity> _userController =
+      StreamController<UserEntity>.broadcast();
 
   Stream<UserEntity> get userStream => _userController.stream;
 
@@ -46,7 +47,9 @@ class LocalAuthService {
   bool get hasSeenOnboarding => _prefs.getBool(_onboardingKey) ?? false;
 
   /// Email to pre-fill on the login form when the user ticked "Remember me".
-  String get rememberedEmail => (_prefs.getBool(_rememberKey) ?? false) ? (_prefs.getString(_lastEmailKey) ?? '') : '';
+  String get rememberedEmail => (_prefs.getBool(_rememberKey) ?? false)
+      ? (_prefs.getString(_lastEmailKey) ?? '')
+      : '';
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -71,7 +74,10 @@ class LocalAuthService {
     return _toUser(email, data);
   }
 
-  Future<UserEntity> signUp({required String name, required String email, required String password}) async {
+  Future<UserEntity> signUp(
+      {required String name,
+      required String email,
+      required String password}) async {
     final key = _normalize(email);
     if (_accounts.containsKey(key)) {
       throw const AuthFailure('An account with this email already exists.');
@@ -89,17 +95,22 @@ class LocalAuthService {
     return _emitCurrent();
   }
 
-  Future<UserEntity> login({required String email, required String password, required bool rememberMe}) async {
+  Future<UserEntity> login(
+      {required String email,
+      required String password,
+      required bool rememberMe}) async {
     final key = _normalize(email);
     final data = _accounts[key];
-    if (data == null || data['hash'] != _hash(data['salt'] as String, password)) {
+    if (data == null ||
+        data['hash'] != _hash(data['salt'] as String, password)) {
       throw const AuthFailure('Incorrect email or password.');
     }
     await _startSession(key, remember: rememberMe);
     return _emitCurrent();
   }
 
-  Future<void> resetPassword({required String email, required String newPassword}) async {
+  Future<void> resetPassword(
+      {required String email, required String newPassword}) async {
     final key = _normalize(email);
     final data = _accounts[key];
     if (data == null) {
@@ -111,9 +122,48 @@ class LocalAuthService {
     await _saveAccounts();
   }
 
+  /// Menyalin akun Firebase ke sesi lokal supaya bagian aplikasi lain
+  /// (profil, deep link, dsb.) tetap membaca [LocalAuthService].
+  Future<UserEntity> signInWithFirebaseUser({
+    required String uid,
+    required String email,
+    required String name,
+    String? avatar,
+    bool rememberMe = true,
+  }) async {
+    final key = _normalize(email);
+    final data = Map<String, dynamic>.from(_accounts[key] ?? {});
+    data['id'] = uid;
+    if ((data['name'] ?? '').toString().isEmpty) data['name'] = name.trim();
+    if (avatar != null &&
+        avatar.isNotEmpty &&
+        (data['avatar'] ?? '').toString().isEmpty) {
+      data['avatar'] = avatar;
+    }
+    data['createdAt'] ??= DateTime.now().toIso8601String();
+    _accounts[key] = data;
+    await _saveAccounts();
+    await _startSession(key, remember: rememberMe);
+    return _emitCurrent();
+  }
+
+  /// Menghapus akun lokal (salinan dari akun Firebase) lalu mengakhiri sesi.
+  Future<void> removeLocalAccount(String email) async {
+    _accounts.remove(_normalize(email));
+    await _saveAccounts();
+    if (_prefs.getString(_lastEmailKey) == _normalize(email)) {
+      await _prefs.remove(_lastEmailKey);
+    }
+    await logout();
+  }
+
   Future<void> logout() async {
     _sessionEmail = null;
     await _prefs.remove(_sessionKey);
+    try {
+      await FirebaseAuth.instance.signOut();
+      if (!kIsWeb) await GoogleSignIn.instance.signOut();
+    } catch (_) {}
     _userController.add(UserEntity.defaultValue());
   }
 
@@ -171,7 +221,8 @@ class LocalAuthService {
       avatar: (data['avatar'] ?? '') as String,
       bio: (data['bio'] ?? '') as String,
       phoneNumber: (data['phone'] ?? '') as String,
-      birthday: DateTime.tryParse((data['birthday'] ?? '') as String) ?? DateTime(2000, 1, 1),
+      birthday: DateTime.tryParse((data['birthday'] ?? '') as String) ??
+          DateTime(2000, 1, 1),
       location: (data['location'] ?? '') as String,
       role: 'Student',
     );
@@ -184,20 +235,21 @@ class LocalAuthService {
     return base64UrlEncode(List<int>.generate(16, (_) => random.nextInt(256)));
   }
 
-  String _hash(String salt, String password) => sha256.convert(utf8.encode('$salt:$password')).toString();
+  String _hash(String salt, String password) =>
+      sha256.convert(utf8.encode('$salt:$password')).toString();
 
   Map<String, Map<String, dynamic>> _readAccounts() {
     final raw = _prefs.getString(_accountsKey);
     if (raw == null || raw.isEmpty) return {};
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
+      return decoded
+          .map((k, v) => MapEntry(k, Map<String, dynamic>.from(v as Map)));
     } catch (_) {
       return {};
     }
   }
 
-  Future<void> _saveAccounts() => _prefs.setString(_accountsKey, jsonEncode(_accounts));
-
-  Future<void> signInWithFirebaseUser({required String uid, required String email, required String name, String? avatar, required bool rememberMe}) async {}
+  Future<void> _saveAccounts() =>
+      _prefs.setString(_accountsKey, jsonEncode(_accounts));
 }

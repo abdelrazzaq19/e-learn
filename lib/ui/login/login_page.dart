@@ -11,6 +11,7 @@ import 'package:flutter_bloc_template/base/shared_view/common_scaffold.dart';
 import 'package:flutter_bloc_template/base/shared_view/common_text_field.dart';
 import 'package:flutter_bloc_template/base/shared_view/foundation_state.dart';
 import 'package:flutter_bloc_template/data/local/local_auth_service.dart';
+import 'package:flutter_bloc_template/data/remote/firebase_auth_service.dart';
 import 'package:flutter_bloc_template/navigation/router.gr.dart';
 import 'package:flutter_bloc_template/resource/generated/assets.gen.dart';
 import 'package:flutter_bloc_template/resource/generated/l10n.dart';
@@ -19,7 +20,6 @@ import 'package:flutter_bloc_template/ui/widgets/auth_prompt_widget.dart';
 import 'package:flutter_bloc_template/ui/widgets/social_auth_provider/social_auth_provider_page.dart';
 import 'package:flutter_bloc_template/ui/widgets/via_widget.dart';
 import 'package:gap/gap.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'bloc/login_bloc.dart';
 
 @RoutePage()
@@ -41,23 +41,6 @@ class _LoginPageState extends FoundationState<LoginPage, LoginBloc> {
   String? _passwordError;
   bool _loading = false;
 
-  String _authMessage(String code) {
-    switch (code) {
-      case 'invalid-credential':
-      case 'wrong-password':
-      case 'user-not-found':
-        return 'Email atau password salah.';
-      case 'invalid-email':
-        return 'Format email tidak valid.';
-      case 'too-many-requests':
-        return 'Terlalu banyak percobaan. Coba lagi nanti.';
-      case 'network-request-failed':
-        return 'Tidak ada koneksi internet.';
-      default:
-        return 'Login gagal. Coba lagi.';
-    }
-  }
-
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     final emailError = Validators.email(_email.text);
@@ -71,16 +54,17 @@ class _LoginPageState extends FoundationState<LoginPage, LoginBloc> {
 
     setState(() => _loading = true);
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _email.text.trim(),
+      await FirebaseAuthService.instance.signInWithEmail(
+        email: _email.text,
         password: _password.text,
+        rememberMe: _remember,
       );
       if (!mounted) return;
       AutoRouter.of(context).replaceAll([const MainRoute()]);
-    } on FirebaseAuthException catch (e) {
+    } on AuthFailure catch (e) {
       if (!mounted) return;
       setState(() {
-        _passwordError = _authMessage(e.code);
+        _passwordError = e.message;
         _loading = false;
       });
     }
@@ -125,8 +109,9 @@ class _LoginPageState extends FoundationState<LoginPage, LoginBloc> {
               prefixIconPath: Assets.icons.lock.path,
               errorText: _passwordError,
               onChanged: (_) {
-                if (_passwordError != null)
+                if (_passwordError != null) {
                   setState(() => _passwordError = null);
+                }
               },
             ),
             const Gap(16),

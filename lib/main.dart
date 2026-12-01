@@ -17,7 +17,7 @@ import 'package:flutter_bloc_template/domain/entity/config/load_app_config_entit
 import 'package:flutter_bloc_template/domain/use_case/config/load_app_config_use_case.dart';
 import 'package:flutter_bloc_template/navigation/router.dart';
 import 'package:flutter_bloc_template/navigation/router.gr.dart';
-
+import 'package:google_sign_in/google_sign_in.dart';
 import 'base/bloc/app_bloc/app_event.dart';
 import 'base/shared_view/foundation_state.dart';
 import 'base/utils/http_utils.dart';
@@ -47,9 +47,12 @@ Future<void> initApp({
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  await GoogleSignIn.instance.initialize(
-  serverClientId: '913362423877-bc452p96hila06hcsqsdu1b59amjn60s.apps.googleusercontent.com',
-);
+  if (!kIsWeb) {
+    await GoogleSignIn.instance.initialize(
+      serverClientId:
+          '913362423877-bc452p96hila06hcsqsdu1b59amjn60s.apps.googleusercontent.com',
+    );
+  }
 
   CoreLog.enableLog = enableLog;
   HttpOverrides.global = MyHttpOverrides();
