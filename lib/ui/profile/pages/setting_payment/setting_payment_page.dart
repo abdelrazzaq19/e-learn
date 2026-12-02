@@ -54,7 +54,6 @@ class _SettingPaymentPageState extends State<SettingPaymentPage> {
     return CommonScaffold(
       appBar: CommonAppBar(
         text: 'Payment',
-        titleType: AppBarTitle.widget,
         centerTitle: false,
         onLeadingPressed: () => AutoRouter.of(context).back(),
       ),

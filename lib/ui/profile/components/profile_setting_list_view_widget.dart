@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc_template/base/constants/ui/app_colors.dart';
 import 'package:flutter_bloc_template/base/constants/ui/app_text_styles.dart';
 import 'package:flutter_bloc_template/base/extension/svg_theme_extension.dart';
+import 'package:flutter_bloc_template/base/locale/locale_controller.dart';
 import 'package:flutter_bloc_template/base/theme/theme_controller.dart';
 import 'package:flutter_bloc_template/navigation/router.gr.dart';
 import 'package:flutter_bloc_template/resource/generated/assets.gen.dart';
 import 'package:flutter_bloc_template/ui/profile/components/appearance_sheet.dart';
 import 'package:flutter_bloc_template/ui/profile/components/logout_sheet.dart';
+import 'package:flutter_bloc_template/ui/profile/components/privacy_policy_sheet.dart';
 import 'package:flutter_bloc_template/ui/profile/components/security_sheet.dart';
 import 'package:gap/gap.dart';
 
@@ -54,8 +56,16 @@ class ProfileSettingListViewWidget extends StatelessWidget {
           _Row(
             label: 'Language',
             icon: Assets.icons.moreCircleCurved.svg(),
-            value: 'English (US)',
-            onTap: () => _snack(context, 'More languages are coming soon.'),
+            valueBuilder: () => AnimatedBuilder(
+              animation: LocaleController.instance,
+              builder: (_, __) => Text(
+                LocaleController.instance.language.label,
+                style: AppTextStyles.bodyMedium
+                    .copyWith(color: AppColors.current.greyscale600),
+              ),
+            ),
+            onTap: () =>
+                AutoRouter.of(context).push(const SettingLanguageRoute()),
           ),
           _Row(
             label: 'Appearance',
@@ -81,8 +91,7 @@ class ProfileSettingListViewWidget extends StatelessWidget {
           _Row(
             label: 'Privacy Policy',
             icon: Assets.icons.lockCurved.svg(),
-            onTap: () =>
-                _snack(context, 'The privacy policy is not available yet.'),
+            onTap: () => PrivacyPolicySheet.show(context),
           ),
           _Row(
             label: 'Invite Friends',
@@ -107,12 +116,6 @@ class ProfileSettingListViewWidget extends StatelessWidget {
   // ---------------------------------------------------------------------------
   // Aksi
   // ---------------------------------------------------------------------------
-
-  void _snack(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
 
   Future<void> _invite(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
