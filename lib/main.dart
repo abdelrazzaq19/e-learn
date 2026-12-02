@@ -26,6 +26,7 @@ import 'navigation/app_router_observer.dart';
 import 'resource/generated/l10n.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'package:flutter_bloc_template/base/locale/locale_controller.dart';
 
 /// Entrypoint aplikasi. Wajib ada agar `flutter run` bisa menemukan `main`.
 Future<void> main() async {
@@ -60,6 +61,7 @@ Future<void> initApp({
 
   await beforeRun.call();
   await ThemeController.instance.load();
+  await LocaleController.instance.load();
   await LocalAuthService.instance.load();
   await EnrollmentService.instance.load();
 
@@ -108,11 +110,13 @@ class _MyAppState extends FoundationState<_MyApp, AppBloc>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ThemeController.instance.addListener(_onThemeChanged);
+    LocaleController.instance.addListener(_onThemeChanged);
   }
 
   @override
   void dispose() {
     ThemeController.instance.removeListener(_onThemeChanged);
+    LocaleController.instance.removeListener(_onThemeChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -146,6 +150,7 @@ class _MyAppState extends FoundationState<_MyApp, AppBloc>
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeController.instance.themeMode,
+      locale: LocaleController.instance.locale,
       supportedLocales: S.delegate.supportedLocales,
       localizationsDelegates: [
         S.delegate,

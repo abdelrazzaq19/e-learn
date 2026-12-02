@@ -167,11 +167,27 @@ class LocalAuthService {
     _userController.add(UserEntity.defaultValue());
   }
 
+  /// Tanggal lahir yang tersimpan, atau null kalau belum diisi.
+  DateTime? get savedBirthday {
+    final email = _sessionEmail;
+    if (email == null) return null;
+    return DateTime.tryParse((_accounts[email]?['birthday'] ?? '') as String);
+  }
+
+  /// Gender yang tersimpan ('male' / 'female'), atau kosong kalau belum diisi.
+  String get savedGender {
+    final email = _sessionEmail;
+    if (email == null) return '';
+    return (_accounts[email]?['gender'] ?? '') as String;
+  }
+
   Future<UserEntity> updateProfile({
     required String name,
     required String email,
     String? phone,
     String? location,
+    DateTime? birthday,
+    String? gender,
   }) async {
     final oldKey = _sessionEmail;
     if (oldKey == null || !_accounts.containsKey(oldKey)) {
@@ -185,6 +201,8 @@ class LocalAuthService {
     data['name'] = name.trim();
     if (phone != null) data['phone'] = phone.trim();
     if (location != null) data['location'] = location.trim();
+    if (birthday != null) data['birthday'] = birthday.toIso8601String();
+    if (gender != null) data['gender'] = gender;
     _accounts.remove(oldKey);
     _accounts[newKey] = data;
     await _saveAccounts();
