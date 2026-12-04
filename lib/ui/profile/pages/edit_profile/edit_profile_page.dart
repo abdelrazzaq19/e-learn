@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:auto_route/annotations.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc_template/base/helper/validators.dart';
 import 'package:flutter_bloc_template/data/local/local_auth_service.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +24,8 @@ import 'package:flutter_bloc_template/domain/entity/enum/enum.dart';
 import 'package:flutter_bloc_template/domain/entity/user/user_entity.dart';
 import 'package:flutter_bloc_template/ui/profile/pages/edit_profile/bloc/edit_profile_state.dart';
 import 'package:flutter_bloc_template/ui/profile/pages/edit_profile/components/edit_profile_gender_widget.dart';
+import 'package:flutter_bloc_template/ui/profile/pages/edit_profile/components/photo_editor_page.dart';
+import 'package:flutter_bloc_template/ui/widgets/user_avatar_widget.dart';
 import 'package:gap/gap.dart';
 
 import '../../../../base/constants/ui/app_colors.dart';
@@ -26,6 +33,8 @@ import '../../../../resource/generated/assets.gen.dart';
 import '../../../../resource/generated/l10n.dart';
 import 'bloc/edit_profile_bloc.dart';
 import 'bloc/edit_profile_event.dart';
+
+enum _PhotoAction { gallery, camera, edit, remove }
 
 @RoutePage()
 class EditProfilePage extends StatefulWidget {
@@ -37,11 +46,18 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState
     extends FoundationState<EditProfilePage, EditProfileBloc> {
+  /// Foto lebih besar dari ini ditolak supaya aplikasi tidak berat.
+  static const _maxPhotoBytes = 15 * 1024 * 1024;
+
   String? _name;
   String? _phone;
   String? _location;
   DateTime? _birthday;
   Gender? _gender;
+
+  /// Foto baru yang belum disimpan. Null = tidak diubah, kosong = hapus foto,
+  /// selain itu berupa data:image/png;base64,...
+  String? _avatar;
 
   final TextEditingController _birthdayCtrl = TextEditingController();
   final TextEditingController _genderCtrl = TextEditingController();
@@ -51,6 +67,125 @@ class _EditProfilePageState
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
+
+  // ---------------------------------------------------------------------------
+  // Foto profil
+  // ---------------------------------------------------------------------------
+
+  Future<void> _changePhoto(String currentAvatar) async {
+    context.hideKeyboard();
+    final shown = _avatar ?? currentAvatar;
+    final action = await showModalBottomSheet<_PhotoAction>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: BoxDecoration(
+          color: AppColors.current.otherWhite,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.current.greyscale300,
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                  ),
+                ),
+                const Gap(16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('Profile photo', style: AppTextStyles.h5Bold),
+                ),
+                const Gap(8),
+                _photoOption(sheetContext, Icons.photo_library_outlined,
+                    'Choose from gallery', _PhotoAction.gallery),
+                if (!kIsWeb)
+                  _photoOption(sheetContext, Icons.photo_camera_outlined,
+                      'Take a photo', _PhotoAction.camera),
+                // Foto unggahan sendiri bisa diedit lagi tanpa memilih ulang.
+                if (shown.startsWith('data:image'))
+                  _photoOption(sheetContext, Icons.tune_rounded,
+                      'Edit current photo', _PhotoAction.edit),
+                if (shown.isNotEmpty)
+                  _photoOption(sheetContext, Icons.delete_outline_rounded,
+                      'Remove photo', _PhotoAction.remove,
+                      color: AppColors.current.error),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (action == null || !mounted) return;
+
+    switch (action) {
+      case _PhotoAction.gallery:
+        await _pickPhoto(ImageSource.gallery);
+      case _PhotoAction.camera:
+        await _pickPhoto(ImageSource.camera);
+      case _PhotoAction.edit:
+        await _editPhoto(base64Decode(shown.substring(shown.indexOf(',') + 1)));
+      case _PhotoAction.remove:
+        setState(() => _avatar = '');
+    }
+  }
+
+  Widget _photoOption(BuildContext sheetContext, IconData icon, String label,
+      _PhotoAction action,
+      {Color? color}) {
+    return ListTile(
+      onTap: () => Navigator.of(sheetContext).pop(action),
+      leading: Icon(icon, color: color ?? AppColors.current.primary500),
+      title: Text(label,
+          style: AppTextStyles.bodyLargeBold.copyWith(color: color)),
+    );
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 90,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.length > _maxPhotoBytes) {
+        if (mounted)
+          _showMessage(
+              'That photo is too large. Please choose one under 15 MB.');
+        return;
+      }
+      await _editPhoto(bytes);
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+            'Could not open the photo. Check that the app is allowed to use your photos or camera.');
+      }
+    }
+  }
+
+  Future<void> _editPhoto(List<int> bytes) async {
+    if (!mounted) return;
+    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+    final edited = await PhotoEditorPage.open(context, data);
+    if (edited == null || !mounted) return;
+    setState(() => _avatar = 'data:image/png;base64,${base64Encode(edited)}');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tanggal lahir, gender, simpan
+  // ---------------------------------------------------------------------------
 
   Future<void> _pickBirthday() async {
     context.hideKeyboard();
@@ -137,6 +272,7 @@ class _EditProfilePageState
         location: _location ?? user.location,
         birthday: _birthday,
         gender: _gender?.name,
+        avatar: _avatar,
       );
       try {
         await FirebaseAuth.instance.currentUser?.updateDisplayName(name.trim());
@@ -177,6 +313,83 @@ class _EditProfilePageState
     super.dispose();
   }
 
+  // ---------------------------------------------------------------------------
+  // Tampilan
+  // ---------------------------------------------------------------------------
+
+  Widget _photoHeader(UserEntity user) {
+    final avatar = _avatar ?? user.avatar;
+    return Center(
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: () => _changePhoto(user.avatar),
+            child: Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppColors.current.gradientBlue,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.current.otherWhite,
+                    ),
+                    child: UserAvatarWidget(
+                      avatarUrl: avatar,
+                      name: _name ?? user.fullName,
+                      size: 104,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 2,
+                  right: 2,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.current.primary500,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: AppColors.current.otherWhite, width: 3),
+                    ),
+                    child: Icon(Icons.photo_camera_rounded,
+                        size: 18, color: AppColors.current.onPrimary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Gap(10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _changePhoto(user.avatar),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+              child: Text(
+                avatar.isEmpty ? 'Add photo' : 'Change photo',
+                style: AppTextStyles.bodyLargeBold
+                    .copyWith(color: AppColors.current.primary500),
+              ),
+            ),
+          ),
+          if (_avatar != null)
+            Text(
+              _avatar!.isEmpty
+                  ? 'The photo will be removed when you tap Update.'
+                  : 'New photo, tap Update to save it.',
+              style: AppTextStyles.bodySmallSemiBold
+                  .copyWith(color: AppColors.current.greyscale500),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget buildPage(BuildContext context) {
     return CommonScaffold(
@@ -190,6 +403,8 @@ class _EditProfilePageState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _photoHeader(user),
+                const Gap(Dimens.paddingVerticalLarge),
                 BlocBuilder<EditProfileBloc, EditProfileState>(
                   buildWhen: (prev, curr) => (prev.nameInput != curr.nameInput),
                   builder: (_, state) {

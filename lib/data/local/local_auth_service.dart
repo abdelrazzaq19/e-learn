@@ -188,6 +188,10 @@ class LocalAuthService {
     String? location,
     DateTime? birthday,
     String? gender,
+
+    /// Foto profil. Null = tidak diubah, kosong = hapus foto, selain itu
+    /// berisi alamat gambar atau data:image/...;base64,...
+    String? avatar,
   }) async {
     final oldKey = _sessionEmail;
     if (oldKey == null || !_accounts.containsKey(oldKey)) {
@@ -203,6 +207,7 @@ class LocalAuthService {
     if (location != null) data['location'] = location.trim();
     if (birthday != null) data['birthday'] = birthday.toIso8601String();
     if (gender != null) data['gender'] = gender;
+    if (avatar != null) data['avatar'] = avatar;
     _accounts.remove(oldKey);
     _accounts[newKey] = data;
     await _saveAccounts();

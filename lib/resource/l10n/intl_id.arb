@@ -11,6 +11,13 @@
     "facebook": "Facebook",
     "apple": "Apple",
     "continue_with": "Lanjutkan dengan {name}",
+    "@continue_with": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
     "or": "Atau",
     "sign_in_with_password": "Masuk dengan kata sandi",
     "dont_have_an_account": "Belum punya akun?",

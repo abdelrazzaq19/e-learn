@@ -65,6 +65,6 @@ class MessageLookup extends MessageLookupByLibrary {
         "sign_in_with_password":
             MessageLookupByLibrary.simpleMessage("Masuk dengan kata sandi"),
         "sign_up": MessageLookupByLibrary.simpleMessage("Daftar"),
-        "transaction": MessageLookupByLibrary.simpleMessage("Transaksi"),
+        "transaction": MessageLookupByLibrary.simpleMessage("Transaksi")
       };
 }

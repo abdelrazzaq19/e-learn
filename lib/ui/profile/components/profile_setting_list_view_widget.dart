@@ -222,7 +222,6 @@ class _Row extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
-    this.value,
     this.valueBuilder,
   });
 
@@ -230,10 +229,7 @@ class _Row extends StatelessWidget {
   final Widget icon;
   final VoidCallback onTap;
 
-  /// Teks kecil di sisi kanan, misalnya bahasa yang dipilih.
-  final String? value;
-
-  /// Alternatif [value] untuk nilai yang bisa berubah.
+  /// Widget kecil di sisi kanan, misalnya bahasa yang dipilih.
   final Widget Function()? valueBuilder;
 
   @override
@@ -269,13 +265,6 @@ class _Row extends StatelessWidget {
             Expanded(child: Text(label, style: AppTextStyles.bodyLargeBold)),
             if (valueBuilder != null) ...[
               valueBuilder!(),
-              const Gap(10),
-            ] else if (value != null) ...[
-              Text(
-                value!,
-                style: AppTextStyles.bodyMedium
-                    .copyWith(color: AppColors.current.greyscale600),
-              ),
               const Gap(10),
             ],
             Assets.icons.arrowRight2.themed(
