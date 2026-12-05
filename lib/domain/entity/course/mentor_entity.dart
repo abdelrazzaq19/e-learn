@@ -3,13 +3,29 @@ class MentorEntity {
   final String name;
   final String title;
   final String avatarUrl;
+  final String bio;
+  final double rating;
+  final int students;
+  final int courses;
+  final int experienceYears;
+  final List<String> specialties;
 
   MentorEntity({
     required this.id,
     required this.name,
     required this.title,
     required this.avatarUrl,
+    this.bio = '',
+    this.rating = 4.8,
+    this.students = 0,
+    this.courses = 0,
+    this.experienceYears = 5,
+    this.specialties = const [],
   });
 
-  static MentorEntity defaultValue() => MentorEntity(id: '', name: '', title: '', avatarUrl: '');
+  static MentorEntity defaultValue() =>
+      MentorEntity(id: '', name: '', title: '', avatarUrl: '');
+
+  String get initial =>
+      name.isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase();
 }

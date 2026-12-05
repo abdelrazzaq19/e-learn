@@ -5,6 +5,8 @@ class ReviewEntity {
   final double rating;
   final String comment;
   final String createdAt;
+  final String reviewerName;
+  final String reviewerAvatar;
 
   ReviewEntity({
     required this.id,
@@ -13,5 +15,7 @@ class ReviewEntity {
     required this.rating,
     required this.comment,
     required this.createdAt,
+    this.reviewerName = '',
+    this.reviewerAvatar = '',
   });
 }

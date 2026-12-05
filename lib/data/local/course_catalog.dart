@@ -33,19 +33,141 @@ abstract final class CourseCatalog {
       .toList();
 
   static final Map<String, MentorEntity> _mentors = {
-    'rina': _mentor('rina', 'Rina Kartika', 'Senior Backend Engineer'),
-    'dimas': _mentor('dimas', 'Dimas Prasetyo', 'Mobile Developer'),
-    'nadia': _mentor('nadia', 'Nadia Putri', 'Lead UI/UX Designer'),
-    'bagas': _mentor('bagas', 'Bagas Wibowo', 'Brand Designer'),
-    'tika': _mentor('tika', 'Tika Maharani', 'Digital Marketing Strategist'),
-    'fajar': _mentor('fajar', 'Fajar Nugroho', 'Startup Founder'),
-    'laras': _mentor('laras', 'Laras Anggraini', 'Data Scientist'),
-    'yoga': _mentor('yoga', 'Yoga Saputra', 'Cloud & DevOps Engineer'),
+    'rina': _mentor(
+      'rina',
+      'Rina Kartika',
+      'Senior Backend Engineer',
+      'https://randomuser.me/api/portraits/women/44.jpg',
+      'Rina memiliki 9 tahun pengalaman membangun sistem backend berskala besar '
+          'untuk perusahaan teknologi di Jakarta. Ia percaya backend yang baik '
+          'adalah backend yang sederhana dan mudah dirawat.',
+      ['Node.js', 'PostgreSQL', 'System Design', 'Go'],
+      rating: 4.9,
+      students: 12400,
+      courses: 8,
+      years: 9,
+    ),
+    'dimas': _mentor(
+      'dimas',
+      'Dimas Prasetyo',
+      'Mobile Developer',
+      'https://randomuser.me/api/portraits/men/32.jpg',
+      'Dimas adalah mobile developer dengan 7 tahun pengalaman membangun '
+          'aplikasi Flutter dan native yang digunakan jutaan pengguna. Ia aktif '
+          'berbagi di komunitas Flutter Indonesia.',
+      ['Flutter', 'Dart', 'Firebase', 'CI/CD'],
+      rating: 4.8,
+      students: 9800,
+      courses: 7,
+      years: 7,
+    ),
+    'nadia': _mentor(
+      'nadia',
+      'Nadia Putri',
+      'Lead UI/UX Designer',
+      'https://randomuser.me/api/portraits/women/68.jpg',
+      'Nadia memimpin tim desain produk digital dan telah menangani 40+ proyek '
+          'aplikasi dari fase riset hingga handoff. Fokusnya: desain yang '
+          'fungsional dan mudah dipakai.',
+      ['Figma', 'Design System', 'User Research', 'Prototyping'],
+      rating: 4.9,
+      students: 8600,
+      courses: 5,
+      years: 8,
+    ),
+    'bagas': _mentor(
+      'bagas',
+      'Bagas Wibowo',
+      'Brand Designer',
+      'https://randomuser.me/api/portraits/men/75.jpg',
+      'Bagas membantu startup membangun identitas visual yang kuat. Karyanya '
+          'pernah meraih penghargaan desain branding tingkat nasional.',
+      ['Branding', 'Logo Design', 'Illustration', 'Typography'],
+      rating: 4.7,
+      students: 5400,
+      courses: 4,
+      years: 6,
+    ),
+    'tika': _mentor(
+      'tika',
+      'Tika Maharani',
+      'Digital Marketing Strategist',
+      'https://randomuser.me/api/portraits/women/17.jpg',
+      'Tika menangani strategi pemasaran digital untuk 50+ brand. Ahli dalam '
+          'performance marketing dan pertumbuhan organik berbasis data.',
+      ['Meta Ads', 'SEO', 'Google Analytics', 'Content Strategy'],
+      rating: 4.8,
+      students: 7200,
+      courses: 6,
+      years: 8,
+    ),
+    'fajar': _mentor(
+      'fajar',
+      'Fajar Nugroho',
+      'Startup Founder',
+      'https://randomuser.me/api/portraits/men/41.jpg',
+      'Fajar mendirikan dua startup dan berpengalaman membangun bisnis dari '
+          'nol hingga mendapatkan pendanaan. Ia gemar berbagi praktik nyata '
+          'pada calon founder.',
+      ['Business Model', 'Fundraising', 'Product Management'],
+      rating: 4.8,
+      students: 6800,
+      courses: 5,
+      years: 10,
+    ),
+    'laras': _mentor(
+      'laras',
+      'Laras Anggraini',
+      'Data Scientist',
+      'https://randomuser.me/api/portraits/women/26.jpg',
+      'Laras berpengalaman 7 tahun di bidang data science untuk industri '
+          'e-commerce dan fintech. Ia berspesialisasi dalam machine learning '
+          'dan analisis prediktif.',
+      ['Python', 'Machine Learning', 'SQL', 'Tableau'],
+      rating: 4.9,
+      students: 9100,
+      courses: 7,
+      years: 7,
+    ),
+    'yoga': _mentor(
+      'yoga',
+      'Yoga Saputra',
+      'Cloud & DevOps Engineer',
+      'https://randomuser.me/api/portraits/men/22.jpg',
+      'Yoga membantu tim engineering menerapkan praktik DevOps dan cloud '
+          'infrastructure yang andal. Sertifikasi AWS Solutions Architect.',
+      ['AWS', 'Docker', 'Kubernetes', 'GitHub Actions'],
+      rating: 4.7,
+      students: 4700,
+      courses: 4,
+      years: 9,
+    ),
   };
 
-  static MentorEntity _mentor(String id, String name, String title) =>
+  static MentorEntity _mentor(
+    String id,
+    String name,
+    String title,
+    String avatar,
+    String bio,
+    List<String> specialties, {
+    double rating = 4.8,
+    int students = 5000,
+    int courses = 6,
+    int years = 8,
+  }) =>
       MentorEntity(
-          id: 'local-mentor-$id', name: name, title: title, avatarUrl: '');
+        id: 'local-mentor-$id',
+        name: name,
+        title: title,
+        avatarUrl: avatar,
+        bio: bio,
+        rating: rating,
+        students: students,
+        courses: courses,
+        experienceYears: years,
+        specialties: specialties,
+      );
 
   static List<MentorEntity> get mentors => _mentors.values.toList();
 
@@ -76,19 +198,31 @@ abstract final class CourseCatalog {
     });
   }
 
+  static const _reviewers = [
+    ('Andini Rahma', 'https://randomuser.me/api/portraits/women/12.jpg'),
+    ('Budi Santoso', 'https://randomuser.me/api/portraits/men/36.jpg'),
+    ('Citra Lestari', 'https://randomuser.me/api/portraits/women/33.jpg'),
+    ('Dedi Kurniawan', 'https://randomuser.me/api/portraits/men/54.jpg'),
+    ('Eka Puspita', 'https://randomuser.me/api/portraits/women/57.jpg'),
+    ('Farhan Hidayat', 'https://randomuser.me/api/portraits/men/29.jpg'),
+  ];
+
   static List<ReviewEntity>? reviewsFor(String courseId) {
     final seed = _seedById(courseId);
     if (seed == null) return null;
     final start = seed.slug.length % _reviewPool.length;
-    return List<ReviewEntity>.generate(4, (i) {
+    return List<ReviewEntity>.generate(6, (i) {
       final text = _reviewPool[(start + i) % _reviewPool.length];
+      final reviewer = _reviewers[(start + i) % _reviewers.length];
       return ReviewEntity(
         id: '${seed.slug}-r${i + 1}',
         courseId: courseId,
         userId: 'local-user-${i + 1}',
-        rating: i == 3 ? 4.0 : 5.0,
+        rating: i == 4 ? 4.0 : (i == 5 ? 3.0 : 5.0),
         comment: text,
         createdAt: DateTime(2026, 10, 20 - i * 3).toIso8601String(),
+        reviewerName: reviewer.$1,
+        reviewerAvatar: reviewer.$2,
       );
     });
   }
