@@ -111,14 +111,39 @@ class _CourseDetailPageState
                                       .withValues(alpha: .92),
                                 ),
                                 child: IconButton(
-                                  onPressed: () => AutoRouter.of(context).back(),
+                                  onPressed: () =>
+                                      AutoRouter.of(context).back(),
                                   icon: _backButton(),
                                 ),
                               ),
                             ),
                             flexibleSpace: FlexibleSpaceBar(
-                              background:
+                              background: Stack(
+                                fit: StackFit.expand,
+                                children: [
                                   CommonImageView(imageUrl: state.course.image),
+                                  // Gradasi di bawah gambar supaya transisi ke konten halus.
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: 120,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Colors.transparent,
+                                            AppColors.current.otherWhite
+                                                .withValues(alpha: .85),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
                         },
@@ -136,7 +161,14 @@ class _CourseDetailPageState
                     ];
                   },
                   body: TabBarView(children: [
-                    CourseAboutTabWidget(item: state.course),
+                    BlocSelector<CourseDetailBloc, CourseDetailState,
+                        List<LessonEntity>>(
+                      selector: (state) => state.lessons,
+                      builder: (_, lessons) {
+                        return CourseAboutTabWidget(
+                            item: state.course, lessons: lessons);
+                      },
+                    ),
                     BlocSelector<CourseDetailBloc, CourseDetailState,
                         List<LessonEntity>>(
                       selector: (state) => state.lessons,
@@ -155,18 +187,40 @@ class _CourseDetailPageState
                     ),
                   ]),
                 ),
-                // const SafeArea(child: BackButton()),
               ],
             ),
             bottomNavigationBar: AnimatedBuilder(
               animation: EnrollmentService.instance,
               builder: (_, __) {
-                final enrolled = EnrollmentService.instance.isEnrolled(state.course.id);
+                final enrolled =
+                    EnrollmentService.instance.isEnrolled(state.course.id);
                 return CommonBottomNavigatorBarBackground(
                   visibleBorder: false,
-                  child: CommonButton(
-                    onPressed: () => _onEnrollPressed(state, enrolled),
-                    title: enrolled ? 'Continue Learning' : 'Enroll Course - ${state.course.displayPrice()}',
+                  child: Row(
+                    children: [
+                      if (!enrolled) ...[
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Total price',
+                                style: AppTextStyles.bodySmallMedium.copyWith(
+                                    color: AppColors.current.greyscale600)),
+                            const Gap(2),
+                            Text(state.course.displayPrice(),
+                                style: AppTextStyles.h5Bold.withPrimaryColor()),
+                          ],
+                        ),
+                        const Gap(20),
+                      ],
+                      Expanded(
+                        child: CommonButton(
+                          fullWidth: true,
+                          onPressed: () => _onEnrollPressed(state, enrolled),
+                          title: enrolled ? 'Continue Learning' : 'Enroll Now',
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
@@ -213,7 +267,8 @@ class _CourseDetailPageState
 
   Widget _backButton([ColorFilter? colorFilter]) {
     return Assets.icons.arrowLeft.svg(
-      colorFilter: colorFilter ?? ColorFilter.mode(AppColors.current.greyscale900, BlendMode.srcIn),
+      colorFilter: colorFilter ??
+          ColorFilter.mode(AppColors.current.greyscale900, BlendMode.srcIn),
     );
   }
 

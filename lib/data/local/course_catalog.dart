@@ -46,6 +46,9 @@ abstract final class CourseCatalog {
       students: 12400,
       courses: 8,
       years: 9,
+      location: 'Jakarta, Indonesia',
+      education: 'S1 Teknik Informatika, Institut Teknologi Bandung',
+      languages: ['Indonesia', 'English'],
     ),
     'dimas': _mentor(
       'dimas',
@@ -60,6 +63,9 @@ abstract final class CourseCatalog {
       students: 9800,
       courses: 7,
       years: 7,
+      location: 'Bandung, Indonesia',
+      education: 'S1 Ilmu Komputer, Universitas Indonesia',
+      languages: ['Indonesia', 'English'],
     ),
     'nadia': _mentor(
       'nadia',
@@ -74,6 +80,9 @@ abstract final class CourseCatalog {
       students: 8600,
       courses: 5,
       years: 8,
+      location: 'Yogyakarta, Indonesia',
+      education: 'S1 Desain Komunikasi Visual, Institut Seni Indonesia',
+      languages: ['Indonesia', 'English'],
     ),
     'bagas': _mentor(
       'bagas',
@@ -87,6 +96,9 @@ abstract final class CourseCatalog {
       students: 5400,
       courses: 4,
       years: 6,
+      location: 'Surabaya, Indonesia',
+      education: 'S1 Desain Produk, Institut Teknologi Sepuluh Nopember',
+      languages: ['Indonesia'],
     ),
     'tika': _mentor(
       'tika',
@@ -100,6 +112,9 @@ abstract final class CourseCatalog {
       students: 7200,
       courses: 6,
       years: 8,
+      location: 'Jakarta, Indonesia',
+      education: 'S1 Manajemen, Universitas Gadjah Mada',
+      languages: ['Indonesia', 'English'],
     ),
     'fajar': _mentor(
       'fajar',
@@ -114,6 +129,9 @@ abstract final class CourseCatalog {
       students: 6800,
       courses: 5,
       years: 10,
+      location: 'Jakarta, Indonesia',
+      education: 'MBA, Prasetiya Mulya Business School',
+      languages: ['Indonesia', 'English'],
     ),
     'laras': _mentor(
       'laras',
@@ -128,6 +146,9 @@ abstract final class CourseCatalog {
       students: 9100,
       courses: 7,
       years: 7,
+      location: 'Bandung, Indonesia',
+      education: 'S2 Statistika, Institut Teknologi Bandung',
+      languages: ['Indonesia', 'English'],
     ),
     'yoga': _mentor(
       'yoga',
@@ -141,6 +162,9 @@ abstract final class CourseCatalog {
       students: 4700,
       courses: 4,
       years: 9,
+      location: 'Semarang, Indonesia',
+      education: 'S1 Teknik Komputer, Universitas Diponegoro',
+      languages: ['Indonesia', 'English'],
     ),
   };
 
@@ -155,6 +179,9 @@ abstract final class CourseCatalog {
     int students = 5000,
     int courses = 6,
     int years = 8,
+    String location = '',
+    String education = '',
+    List<String> languages = const [],
   }) =>
       MentorEntity(
         id: 'local-mentor-$id',
@@ -167,9 +194,97 @@ abstract final class CourseCatalog {
         courses: courses,
         experienceYears: years,
         specialties: specialties,
+        location: location,
+        education: education,
+        languages: languages,
       );
 
   static List<MentorEntity> get mentors => _mentors.values.toList();
+
+  /// Profil tambahan untuk mentor dari API yang datanya hanya nama, jabatan,
+  /// dan foto. Kuncinya nama mentor (huruf kecil).
+  static const _apiMentorProfiles = <String,
+      ({
+    String bio,
+    List<String> specialties,
+    int students,
+    int courses,
+    int years,
+    String location,
+    String education,
+    List<String> languages,
+  })>{
+    'andi pratama': (
+      bio: 'Andi adalah Senior Flutter Developer yang telah membangun puluhan '
+          'aplikasi mobile untuk startup dan perusahaan di Indonesia. Ia '
+          'berfokus pada arsitektur aplikasi yang rapi, performa, dan '
+          'integrasi Firebase, serta gemar membimbing pemula dari nol sampai '
+          'mampu merilis aplikasi sendiri.',
+      specialties: ['Flutter', 'Dart', 'Firebase', 'State Management'],
+      students: 8200,
+      courses: 5,
+      years: 6,
+      location: 'Jakarta, Indonesia',
+      education: 'S1 Teknik Informatika, Universitas Gadjah Mada',
+      languages: ['Indonesia', 'English'],
+    ),
+    'sari wulandari': (
+      bio: 'Sari adalah UI/UX Designer dengan pengalaman merancang produk '
+          'digital dari riset pengguna sampai prototype siap develop. Ia '
+          'percaya desain yang baik harus enak dilihat sekaligus mudah '
+          'dipakai, dan senang membagikan proses kerjanya lewat studi kasus '
+          'nyata.',
+      specialties: ['Figma', 'UI Design', 'User Research', 'Prototyping'],
+      students: 6400,
+      courses: 4,
+      years: 5,
+      location: 'Bandung, Indonesia',
+      education: 'S1 Desain Komunikasi Visual, Institut Teknologi Bandung',
+      languages: ['Indonesia', 'English'],
+    ),
+  };
+
+  /// Melengkapi data mentor yang kosong (bio, keahlian, pendidikan, dll.)
+  /// supaya sheet biodata tidak kosong. Mentor yang sudah punya bio
+  /// dikembalikan apa adanya.
+  static MentorEntity enrich(MentorEntity m) {
+    if (m.bio.isNotEmpty) return m;
+    final p = _apiMentorProfiles[m.name.trim().toLowerCase()];
+    if (p == null) {
+      return MentorEntity(
+        id: m.id,
+        name: m.name,
+        title: m.title,
+        avatarUrl: m.avatarUrl,
+        bio: '${m.name} adalah ${m.title} berpengalaman yang aktif '
+            'membimbing peserta belajar di platform ini, dengan fokus pada '
+            'praktik nyata dan materi yang mudah diikuti.',
+        rating: m.rating,
+        students: m.students,
+        courses: m.courses,
+        experienceYears: m.experienceYears,
+        specialties: m.specialties,
+        location: m.location,
+        education: m.education,
+        languages: m.languages,
+      );
+    }
+    return MentorEntity(
+      id: m.id,
+      name: m.name,
+      title: m.title,
+      avatarUrl: m.avatarUrl,
+      bio: p.bio,
+      rating: m.rating,
+      students: p.students,
+      courses: p.courses,
+      experienceYears: p.years,
+      specialties: p.specialties,
+      location: p.location,
+      education: p.education,
+      languages: p.languages,
+    );
+  }
 
   // ---------------------------------------------------------------------------
   // Kursus

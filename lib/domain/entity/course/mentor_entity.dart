@@ -9,6 +9,9 @@ class MentorEntity {
   final int courses;
   final int experienceYears;
   final List<String> specialties;
+  final String location;
+  final String education;
+  final List<String> languages;
 
   MentorEntity({
     required this.id,
@@ -21,6 +24,9 @@ class MentorEntity {
     this.courses = 0,
     this.experienceYears = 5,
     this.specialties = const [],
+    this.location = '',
+    this.education = '',
+    this.languages = const [],
   });
 
   static MentorEntity defaultValue() =>

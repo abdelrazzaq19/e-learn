@@ -24,6 +24,9 @@ class _MainPageState extends State<MainPage> {
   @override
   Widget build(BuildContext context) {
     return AutoTabsScaffold(
+      // Warna di balik sudut melengkung bottom nav. Diset eksplisit supaya
+      // tidak muncul putih saat tema gelap.
+      backgroundColor: AppColors.current.scaffoldColor,
       routes: SL.get<AppRouter>().tabRoutes,
       bottomNavigationBuilder: (context, tabsRouter) {
         SL.get<AppNavigator>().tabsRouter = tabsRouter; // <- diubah

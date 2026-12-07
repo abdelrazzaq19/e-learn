@@ -4,6 +4,7 @@ import 'package:flutter_bloc_template/base/helper/result.dart';
 import 'package:flutter_bloc_template/base/repo/base_repo.dart';
 import 'package:flutter_bloc_template/data/data_source/remote/service/course_service.dart';
 import 'package:flutter_bloc_template/data/local/course_catalog.dart';
+import 'package:flutter_bloc_template/data/local/fallback_lessons.dart';
 import 'package:flutter_bloc_template/data/mapper/course/category_mapper.dart';
 import 'package:flutter_bloc_template/data/mapper/course/course_mapper.dart';
 import 'package:flutter_bloc_template/data/mapper/course/lesson_mapper.dart';
@@ -32,6 +33,10 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
 
   final StreamController<WatchFavoriteCourseStreamOutput>
       _favouriteCourseStreamController = StreamController.broadcast();
+
+  /// Course dari API yang pernah dibuka. Dipakai untuk menentukan kategori
+  /// saat membuat lesson cadangan.
+  final Map<String, CourseEntity> _apiCourses = {};
 
   @override
   Future<Result<List<PromoteEntity>>> fetchPromotes() {
@@ -87,24 +92,46 @@ class CourseRepoImpl extends BaseRepository implements CourseRepo {
   }
 
   @override
-  Future<Result<CourseEntity>> fetchCourseDetail(CourseDetailRequest req) {
+  Future<Result<CourseEntity>> fetchCourseDetail(
+      CourseDetailRequest req) async {
     final local = CourseCatalog.courseById(req.id);
-    if (local != null) return Future.value(Result.ok(local));
-    return handleApiCall(
+    if (local != null) return Result.ok(local);
+    final result = await handleApiCall(
       _courseService.fetchCourseFromId(req.id),
       mapper: (resp) => CourseMapper.mapToEntity(resp?.data),
     );
+    if (result is Ok<CourseEntity>) {
+      final course = result.data;
+      if (course != null) _apiCourses[req.id] = course;
+    }
+    return result;
   }
 
   @override
-  Future<Result<List<LessonEntity>>> fetchLessonListFromCourseId(String id) {
+  Future<Result<List<LessonEntity>>> fetchLessonListFromCourseId(
+      String id) async {
     final local = CourseCatalog.lessonsFor(id);
-    if (local != null) return Future.value(Result.ok(local));
-    return handleApiCall(
-      _courseService.fetchLessonListFromCourseId(id),
-      mapper: (resp) =>
-          resp?.data?.map(LessonMapper.mapToEntity).toList() ?? [],
-    );
+    if (local != null) return Result.ok(local);
+
+    try {
+      final result = await handleApiCall(
+        _courseService.fetchLessonListFromCourseId(id),
+        mapper: (resp) =>
+            resp?.data?.map(LessonMapper.mapToEntity).toList() ??
+            <LessonEntity>[],
+      );
+      if (result is Ok<List<LessonEntity>> &&
+          (result.data?.isNotEmpty ?? false)) {
+        return result;
+      }
+    } catch (_) {}
+
+    // API tidak mengirim lesson (kosong / gagal): pakai lesson cadangan
+    // sesuai kategori course supaya tab Lessons tidak kosong.
+    return Result.ok(FallbackLessons.forCourse(
+      courseId: id,
+      category: _apiCourses[id]?.category ?? '',
+    ));
   }
 
   @override
