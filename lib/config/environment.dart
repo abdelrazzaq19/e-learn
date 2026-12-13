@@ -13,7 +13,7 @@ class AppEnvironment extends EnvironmentConfigurable {
   });
 
   static AppEnvironment dev = AppEnvironment(
-    apiBaseUrl: 'http://localhost:4500/api',
+    apiBaseUrl: 'http://10.0.2.2:4500/api',
     brandName: 'E-Learning',
   );
 
